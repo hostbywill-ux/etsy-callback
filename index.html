@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Etsy authorization callback</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #242424; background: #f6f4f0; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { display: none; box-sizing: border-box; width: min(42rem, calc(100% - 2rem)); padding: 2rem; background: white; border: 1px solid #dedbd5; border-radius: 1rem; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    code, textarea { overflow-wrap: anywhere; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 5rem; padding: .75rem; }
+    button { margin: .75rem .5rem .75rem 0; padding: .65rem 1rem; cursor: pointer; }
+    #message { font-weight: 600; }
+    main.visible { display: block; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Etsy authorization callback</h1>
+    <p id="message" role="status" aria-live="polite">Reading the callback…</p>
+    <p>Copy the complete callback URL below and paste it into the Etsy helper. This page does not send or save it.</p>
+    <label for="callback">Callback URL</label>
+    <textarea id="callback" readonly spellcheck="false" aria-label="Callback URL for manual copying"></textarea>
+    <button id="copy" type="button">Copy callback URL</button>
+    <p id="fallback" hidden>If copying did not work, select the text above and copy it manually.</p>
+  </main>
+  <script>
+    (() => {
+      const message = document.getElementById('message');
+      const field = document.getElementById('callback');
+      const copyButton = document.getElementById('copy');
+      const fallback = document.getElementById('fallback');
+      if (window.top !== window.self) return;
+      document.querySelector('main').classList.add('visible');
+      let callback = window.location.href;
+      const params = new URL(callback).searchParams;
+      const error = params.get('error');
+
+
+      // Keep the callback only in this page's memory; remove query and fragment from history.
+      try { history.replaceState(null, '', window.location.pathname); } catch (_) { /* URL cleanup can be unavailable in some contexts. */ }
+      if (error) {
+        message.textContent = 'Etsy authorization failed. Return to the helper and try again.';
+        field.value = '';
+        field.hidden = true;
+        document.querySelector('label[for="callback"]').hidden = true;
+        copyButton.hidden = true;
+      } else if (params.has('code') && params.has('state')) {
+        field.value = callback;
+        message.textContent = 'Authorization response received. Copy this URL and paste it into the Etsy helper.';
+      } else {
+        field.value = '';
+        field.hidden = true;
+        document.querySelector('label[for="callback"]').hidden = true;
+        copyButton.hidden = true;
+        message.textContent = 'No complete Etsy authorization response was found. Return to the helper and try again.';
+      }
+
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(callback);
+          callback = null;
+          field.value = '';
+          field.hidden = true;
+          document.querySelector('label[for="callback"]').hidden = true;
+          copyButton.hidden = true;
+          try { history.replaceState(null, '', window.location.pathname); } catch (_) { /* URL cleanup can be unavailable in some contexts. */ }
+          message.textContent = 'Copied. Paste it into the Etsy helper.';
+          fallback.hidden = true;
+        } catch (_) {
+          field.focus();
+          field.select();
+          fallback.hidden = false;
+          message.textContent = 'Automatic copying is unavailable. Copy the selected URL manually.';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
